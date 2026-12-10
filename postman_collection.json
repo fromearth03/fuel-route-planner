@@ -18,6 +18,8 @@
           "  const body = pm.response.json();",
           "  pm.expect(body.route.type).to.equal('LineString');",
           "  pm.expect(body.stops_geojson.features.length).to.equal(body.fuel_stops.length);",
+          "  pm.expect(body.stop_count).to.equal(body.fuel_stops.length);",
+          "  pm.expect(body.stop_penalty).to.be.a('number').and.be.at.least(0);",
           "  pm.expect(body.total_cost).to.be.above(0);",
           "  pm.expect(body.map_url).to.include('/map/');",
           "});",

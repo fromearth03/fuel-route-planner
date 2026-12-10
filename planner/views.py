@@ -1,4 +1,5 @@
 import logging
+from math import isfinite
 from time import perf_counter
 from uuid import uuid4
 
@@ -31,6 +32,12 @@ def route(request):
             points.append(parse_location(supplied.get(field)))
         except ValueError as error:
             errors[field] = str(error)
+    try:
+        stop_penalty = float(request.query_params.get("stop_penalty", settings.FUEL_STOP_PENALTY_USD))
+        if not isfinite(stop_penalty) or stop_penalty < 0:
+            raise ValueError
+    except (TypeError, ValueError, OverflowError):
+        errors["stop_penalty"] = "Enter a finite, non-negative number."
     if errors:
         return Response(errors, status=400)
 
@@ -38,7 +45,7 @@ def route(request):
         index = station_index()
         (total_miles, geometry), router_calls, router_ms = route_for(*points)
         candidates = corridor_candidates(geometry["coordinates"], total_miles, index)
-        plan = optimize_fuel(total_miles, candidates)
+        plan = optimize_fuel(total_miles, candidates, stop_penalty)
     except (NoDrivingRoute, UnreachableRoute) as error:
         return Response({"detail": str(error)}, status=422)
     except RoutingUnavailable as error:
@@ -89,6 +96,8 @@ def route(request):
         "total_miles": round(total_miles, 3),
         "total_gallons": total_gallons,
         "total_cost": total_cost,
+        "stop_count": len(stops),
+        "stop_penalty": stop_penalty,
         "fuel_stops": stops,
         "route": geometry,
         "stops_geojson": mapped_stops,

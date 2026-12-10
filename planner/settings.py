@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from .optimizer import DEFAULT_STOP_PENALTY_USD
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "local-spotter-demo-key")
@@ -34,5 +36,6 @@ CACHES = {
 }
 OSRM_BASE_URL = os.environ.get("OSRM_BASE_URL", "https://router.project-osrm.org").rstrip("/")
 OSRM_TIMEOUT = float(os.environ.get("OSRM_TIMEOUT", "15"))
+FUEL_STOP_PENALTY_USD = float(os.environ.get("FUEL_STOP_PENALTY_USD", DEFAULT_STOP_PENALTY_USD))
 ROUTE_CACHE_TTL = 60 * 60
 MAP_CACHE_TTL = 30 * 60

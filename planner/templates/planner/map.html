@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuel route plan</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <style>
+    :root { font: 16px system-ui, sans-serif; color: #182c36; background: #e8efef; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+             gap: .5rem 2rem; padding: .9rem clamp(1rem, 3vw, 2.5rem); background: #13323d; color: white; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .summary { display: flex; flex-wrap: wrap; gap: .45rem 1.25rem; color: #dae8e9; font-size: .9rem; }
+    .summary strong { color: white; }
+    .map-area { position: relative; min-height: 28rem; display: grid; }
+    #map { width: 100%; height: 100%; background: #e8efef; }
+    .legend { position: absolute; z-index: 500; top: .75rem; right: .75rem; margin: 0; list-style: none;
+              display: grid; gap: .4rem; padding: .6rem .8rem; border-radius: .35rem; background: white;
+              box-shadow: 0 1px 6px #13323d40; font-size: .8rem; pointer-events: none; }
+    .legend li { display: flex; align-items: center; gap: .5rem; }
+    .line { width: 1rem; height: .2rem; border-radius: 1rem; background: #185b8d; }
+    .dot { width: .65rem; height: .65rem; margin-inline: .175rem; border-radius: 50%; background: #a34119; }
+    .map-error { margin: 2rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fuel route plan</h1>
+    <div class="summary">
+      <span><strong>{{ result.total_miles|floatformat:1 }}</strong> miles</span>
+      <span><strong>{{ result.total_gallons|floatformat:2 }}</strong> gallons</span>
+      <span><strong>${{ result.total_cost|floatformat:2 }}</strong> estimated fuel cost</span>
+    </div>
+  </header>
+  <main class="map-area">
+    <div id="map" aria-label="Driving route and fuel stops"></div>
+    <ul class="legend" aria-label="Map legend">
+      <li><span class="line"></span>Driving route</li>
+      <li><span class="dot"></span>Fuel stop</li>
+    </ul>
+  </main>
+  {{ result|json_script:"route-data" }}
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script>
+    const payload = JSON.parse(document.getElementById("route-data").textContent);
+    const mapElement = document.getElementById("map");
+
+    if (typeof L === "undefined") {
+      const message = document.createElement("p");
+      message.className = "map-error";
+      message.textContent = "The map library could not load. Reload this page to retry.";
+      mapElement.append(message);
+    } else {
+      const map = L.map(mapElement);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+
+      const route = L.geoJSON(payload.route, {
+        style: { color: "#185b8d", weight: 5, opacity: 0.88 }
+      }).addTo(map);
+      const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+      const stations = L.geoJSON(payload.stops_geojson, {
+        pointToLayer: (feature, point) => L.circleMarker(point, {
+          radius: 8, color: "#fff", weight: 2, fillColor: "#a34119", fillOpacity: 1
+        }),
+        onEachFeature: (feature, layer) => {
+          const stop = feature.properties;
+          const popup = document.createElement("div");
+          const title = document.createElement("strong");
+          const address = document.createElement("div");
+          const purchase = document.createElement("div");
+          title.textContent = stop.name;
+          address.textContent = [stop.address, stop.city, stop.state].filter(Boolean).join(", ");
+          purchase.textContent = stop.gallons.toFixed(2) + " gal at " +
+            dollars.format(stop.price_per_gallon) + "/gal, " + dollars.format(stop.cost) + " total";
+          popup.append(title, address, purchase);
+          layer.bindPopup(popup);
+        }
+      }).addTo(map);
+
+      const bounds = route.getBounds();
+      if (stations.getBounds().isValid()) bounds.extend(stations.getBounds());
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+{
+  "info": {
+    "name": "Spotter Fuel Route Planner",
+    "description": "Three live demonstrations of the fuel route planner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://127.0.0.1:8765"}
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Returns a route, fuel plan and map link', function () {",
+          "  pm.response.to.have.status(200);",
+          "  const body = pm.response.json();",
+          "  pm.expect(body.route.type).to.equal('LineString');",
+          "  pm.expect(body.stops_geojson.features.length).to.equal(body.fuel_stops.length);",
+          "  pm.expect(body.total_cost).to.be.above(0);",
+          "  pm.expect(body.map_url).to.include('/map/');",
+          "});",
+          "pm.test('Uses at most one routing call', function () {",
+          "  pm.expect(pm.response.json().routing_api_calls).to.be.oneOf([0, 1]);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "New York to Los Angeles",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/route/?start=New%20York%2C%20NY&finish=Los%20Angeles%2C%20CA"
+      }
+    },
+    {
+      "name": "Chicago to Houston",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Chicago, IL\",\n  \"finish\": \"Houston, TX\"\n}",
+          "options": {"raw": {"language": "json"}}
+        },
+        "url": "{{baseUrl}}/api/route/"
+      }
+    },
+    {
+      "name": "Dallas to Austin (coordinates)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/route/?start=32.7767%2C-96.7970&finish=30.2672%2C-97.7431"
+      }
+    }
+  ]
+}
